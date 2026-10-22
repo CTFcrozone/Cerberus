@@ -37,9 +37,9 @@ pub fn try_bpf_prog_load(ctx: LsmContext) -> Result<i32, i32> {
 		return Ok(0);
 	}
 
-	let attach_type = unsafe { (*prog).expected_attach_type };
-	let prog_type = unsafe { (*prog).type_ };
-	let tag: [u8; 8] = unsafe { (*prog).__bindgen_anon_1.tag };
+	let attach_type = unsafe { bpf_probe_read_kernel(&(*prog).expected_attach_type) }.unwrap_or(0);
+	let prog_type = unsafe { bpf_probe_read_kernel(&(*prog).type_) }.unwrap_or(0);
+	let tag: [u8; 8] = unsafe { bpf_probe_read_kernel(&(*prog).__bindgen_anon_1.tag) }.unwrap_or([0u8; 8]);
 
 	let mut flags: u32 = 0;
 
@@ -106,8 +106,8 @@ pub fn try_bpf_map(ctx: LsmContext) -> Result<i32, i32> {
 		return Ok(0);
 	}
 
-	let map_id: u32 = unsafe { (*map).id };
-	let map_type: u32 = unsafe { (*map).map_type };
+	let map_id: u32 = unsafe { bpf_probe_read_kernel(&(*map).id) }.unwrap_or(0);
+	let map_type: u32 = unsafe { bpf_probe_read_kernel(&(*map).map_type) }.unwrap_or(0);
 	let mut map_name = [0u8; 64];
 
 	unsafe {
