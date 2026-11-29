@@ -1,20 +1,20 @@
 use aya_ebpf::{
 	helpers::{
-		bpf_get_current_comm, bpf_get_current_pid_tgid, bpf_get_current_uid_gid, bpf_probe_read_kernel,
+		bpf_get_current_comm, bpf_get_current_pid_tgid, bpf_get_current_uid_gid,
 		generated::{bpf_get_current_cgroup_id, bpf_ktime_get_ns},
 	},
 	programs::LsmContext,
 };
 // use aya_log_ebpf::error;
 use lib_ebpf_common::{
-	BpfMapEvent, BpfProgLoadEvent, EVT_BPF_MAP, EVT_BPF_PROG_LOAD, EventHeader, FLAG_GPL, FLAG_JITED, FLAG_KPROBE_OVR,
+	BpfMapEvent, BpfProgLoadEvent, EventHeader, EVT_BPF_MAP, EVT_BPF_PROG_LOAD, FLAG_GPL, FLAG_JITED, FLAG_KPROBE_OVR,
 	FLAG_SLEEPABLE,
 };
 
 use crate::{
-	EVT_MAP,
+	kernel,
 	utils::{get_mnt_ns, get_parent_comm, get_ppid},
-	vmlinux::{bpf_map, bpf_prog},
+	EVT_MAP,
 };
 
 // LSM_HOOK(int, 0, bpf_prog_load, struct bpf_prog *prog, union bpf_attr *attr, struct bpf_token *token, bool kernel)
@@ -31,31 +31,28 @@ pub fn try_bpf_prog_load(ctx: LsmContext) -> Result<i32, i32> {
 	let cgroup_id = unsafe { bpf_get_current_cgroup_id() };
 	let mnt_ns = unsafe { get_mnt_ns() };
 	let ppid = unsafe { get_ppid() };
-	let prog: *const bpf_prog = ctx.arg(0);
+	let prog: *const u8 = ctx.arg(0);
 
 	if prog.is_null() {
 		return Ok(0);
 	}
 
-	let attach_type = unsafe { bpf_probe_read_kernel(&(*prog).expected_attach_type) }.unwrap_or(0);
-	let prog_type = unsafe { bpf_probe_read_kernel(&(*prog).type_) }.unwrap_or(0);
-	let tag: [u8; 8] = unsafe { bpf_probe_read_kernel(&(*prog).__bindgen_anon_1.tag) }.unwrap_or([0u8; 8]);
+	let attach_type = kernel::read_or(prog, &kernel::OFF_BPF_PROG_ATTACH_TYPE, 0u32);
+	let prog_type = kernel::read_or(prog, &kernel::OFF_BPF_PROG_TYPE, 0u32);
+	let tag = kernel::read_or(prog, &kernel::OFF_BPF_PROG_TAG, [0u8; 8]);
 
 	let mut flags: u32 = 0;
-
-	unsafe {
-		if (*prog).jited() != 0 {
-			flags |= FLAG_JITED;
-		}
-		if (*prog).sleepable() != 0 {
-			flags |= FLAG_SLEEPABLE;
-		}
-		if (*prog).gpl_compatible() != 0 {
-			flags |= FLAG_GPL;
-		}
-		if (*prog).kprobe_override() != 0 {
-			flags |= FLAG_KPROBE_OVR;
-		}
+	if kernel::read_flag(prog, &kernel::BIT_BPF_PROG_JITED) {
+		flags |= FLAG_JITED;
+	}
+	if kernel::read_flag(prog, &kernel::BIT_BPF_PROG_SLEEPABLE) {
+		flags |= FLAG_SLEEPABLE;
+	}
+	if kernel::read_flag(prog, &kernel::BIT_BPF_PROG_GPL) {
+		flags |= FLAG_GPL;
+	}
+	if kernel::read_flag(prog, &kernel::BIT_BPF_PROG_KPROBE_OVR) {
+		flags |= FLAG_KPROBE_OVR;
 	}
 
 	let event = BpfProgLoadEvent {
@@ -100,26 +97,16 @@ pub fn try_bpf_map(ctx: LsmContext) -> Result<i32, i32> {
 	let cgroup_id = unsafe { bpf_get_current_cgroup_id() };
 	let mnt_ns = unsafe { get_mnt_ns() };
 	let ppid = unsafe { get_ppid() };
-	let map: *const bpf_map = ctx.arg(0);
+	let map: *const u8 = ctx.arg(0);
 
 	if map.is_null() {
 		return Ok(0);
 	}
 
-	let map_id: u32 = unsafe { bpf_probe_read_kernel(&(*map).id) }.unwrap_or(0);
-	let map_type: u32 = unsafe { bpf_probe_read_kernel(&(*map).map_type) }.unwrap_or(0);
+	let map_id = kernel::read_or(map, &kernel::OFF_BPF_MAP_ID, 0u32);
+	let map_type = kernel::read_or(map, &kernel::OFF_BPF_MAP_TYPE, 0u32);
 	let mut map_name = [0u8; 64];
-
-	unsafe {
-		let name: [i8; 16] = match bpf_probe_read_kernel(&(*map).name) {
-			Ok(v) => v,
-			Err(_) => [0i8; 16],
-		};
-
-		let name: [u8; 16] = core::mem::transmute(name);
-
-		map_name[..16].copy_from_slice(&name);
-	}
+	map_name[..16].copy_from_slice(&kernel::read_or(map, &kernel::OFF_BPF_MAP_NAME, [0u8; 16]));
 
 	let event = BpfMapEvent {
 		header: EventHeader {

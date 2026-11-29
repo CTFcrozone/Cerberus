@@ -64,7 +64,9 @@ pub struct PtraceAccessCheckEvent {
 pub struct ModuleEvent {
 	pub header: EventHeader,
 	pub module_name: [u8; 56],
-	pub op: u8, // 0 = init, 1 = delete, etc.
+	pub op: u8, // MODULE_OP_*
+	/// The module file, for MODULE_OP_READ_FILE; empty otherwise.
+	pub module_path: [u8; FILE_PATH_LEN],
 	pub _pad0: [u8; 7],
 }
 
@@ -113,9 +115,14 @@ pub struct SocketConnectEvent {
 #[derive(Clone, Copy, Debug, FromBytes, Immutable, KnownLayout)]
 pub struct SocketEvent {
 	pub header: EventHeader,
+	/// IPv4 address (AF_INET), network order as read; 0 for IPv6.
 	pub addr: u32,
+	/// Network order as read.
 	pub port: u16,
+	/// AF_INET (2) or AF_INET6 (10).
 	pub family: u16,
+	/// IPv6 address (AF_INET6), as in `sin6_addr`; zero for IPv4.
+	pub addr6: [u8; 16],
 	pub op: u8, // 0 = bind, 1 = connect, etc.
 	pub _pad0: [u8; 7],
 }

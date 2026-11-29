@@ -8,14 +8,13 @@ use aya_ebpf::{
 	programs::LsmContext,
 };
 use lib_ebpf_common::{
-	EVT_INODE, EVT_INODE_MUTATE, EventHeader, FILE_NAME_LEN, INODE_MUTATION_LINK, INODE_MUTATION_RENAME,
-	INODE_MUTATION_SYMLINK, INODE_OP_MKDIR, INODE_OP_RMDIR, INODE_OP_UNLINK, InodeEvent, InodeMutationEvent,
+	EventHeader, InodeEvent, InodeMutationEvent, EVT_INODE, EVT_INODE_MUTATE, FILE_NAME_LEN, INODE_MUTATION_LINK,
+	INODE_MUTATION_RENAME, INODE_MUTATION_SYMLINK, INODE_OP_MKDIR, INODE_OP_RMDIR, INODE_OP_UNLINK,
 };
 
 use crate::{
-	EVT_MAP,
 	utils::{get_mnt_ns, get_parent_comm, get_ppid, read_dentry_name},
-	vmlinux::dentry,
+	EVT_MAP,
 };
 
 // LSM_HOOK(int, 0, inode_unlink, struct inode *dir, struct dentry *dentry)
@@ -32,7 +31,7 @@ pub fn try_inode_unlink(ctx: LsmContext) -> Result<i32, i32> {
 	let mnt_ns = unsafe { get_mnt_ns() };
 	let mut filename = [0u8; FILE_NAME_LEN];
 
-	let dentry: *const dentry = ctx.arg(1);
+	let dentry: *const u8 = ctx.arg(1);
 
 	let len = match read_dentry_name(dentry, &mut filename) {
 		Some(l) => l,
@@ -80,8 +79,8 @@ pub fn try_inode_rename(ctx: LsmContext) -> Result<i32, i32> {
 	let mut old_filename = [0u8; FILE_NAME_LEN];
 	let mut new_filename = [0u8; FILE_NAME_LEN];
 
-	let old_dentry: *const dentry = ctx.arg(1);
-	let new_dentry: *const dentry = ctx.arg(3);
+	let old_dentry: *const u8 = ctx.arg(1);
+	let new_dentry: *const u8 = ctx.arg(3);
 
 	let old_filename_len = match read_dentry_name(old_dentry, &mut old_filename) {
 		Some(l) => l,
@@ -133,7 +132,7 @@ pub fn try_inode_mkdir(ctx: LsmContext) -> Result<i32, i32> {
 	let mnt_ns = unsafe { get_mnt_ns() };
 	let mut filename = [0u8; FILE_NAME_LEN];
 
-	let dentry: *const dentry = ctx.arg(1);
+	let dentry: *const u8 = ctx.arg(1);
 	let len = match read_dentry_name(dentry, &mut filename) {
 		Some(l) => l,
 		None => return Ok(0),
@@ -178,8 +177,8 @@ pub fn try_inode_link(ctx: LsmContext) -> Result<i32, i32> {
 	let mut old_filename = [0u8; FILE_NAME_LEN];
 	let mut new_filename = [0u8; FILE_NAME_LEN];
 
-	let old_dentry: *const dentry = ctx.arg(0);
-	let new_dentry: *const dentry = ctx.arg(2);
+	let old_dentry: *const u8 = ctx.arg(0);
+	let new_dentry: *const u8 = ctx.arg(2);
 
 	let old_filename_len = match read_dentry_name(old_dentry, &mut old_filename) {
 		Some(l) => l,
@@ -232,7 +231,7 @@ pub fn try_inode_symlink(ctx: LsmContext) -> Result<i32, i32> {
 	let mut old_filename = [0u8; FILE_NAME_LEN];
 	let mut new_filename = [0u8; FILE_NAME_LEN];
 
-	let new_dentry: *const dentry = ctx.arg(1);
+	let new_dentry: *const u8 = ctx.arg(1);
 	let old_name: *const c_char = ctx.arg(2);
 
 	let new_filename_len = match read_dentry_name(new_dentry, &mut new_filename) {
@@ -287,7 +286,7 @@ pub fn try_inode_rmdir(ctx: LsmContext) -> Result<i32, i32> {
 	let mnt_ns = unsafe { get_mnt_ns() };
 	let mut filename = [0u8; FILE_NAME_LEN];
 
-	let dentry: *const dentry = ctx.arg(1);
+	let dentry: *const u8 = ctx.arg(1);
 	let len = match read_dentry_name(dentry, &mut filename) {
 		Some(l) => l,
 		None => return Ok(0),

@@ -10,6 +10,14 @@ pub enum Error {
 	#[from(String, &String, &str)]
 	#[display("{_0}")]
 	Custom(String),
+	#[display("kernel BTF: {_0}")]
+	KernelBtf(String),
+	#[display("kernel field {strukt}.{path}: {reason}")]
+	KernelField {
+		strukt: &'static str,
+		path: &'static str,
+		reason: &'static str,
+	},
 	#[display("eBPF program '{program}' was not found")]
 	EbpfProgNotFound { program: Arc<str> },
 	#[display("eBPF map '{map}' was not found")]

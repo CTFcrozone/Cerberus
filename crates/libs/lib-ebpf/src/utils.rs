@@ -4,30 +4,24 @@ use aya_ebpf::{
 	bindings::path,
 	cty::c_char,
 	helpers::{
-		bpf_probe_read_kernel,
+		bpf_probe_read_kernel_str_bytes,
 		generated::{bpf_d_path, bpf_get_current_task},
 	},
 	programs::XdpContext,
 };
 use lib_ebpf_common::{FILE_NAME_LEN, FILE_PATH_LEN};
 
-use crate::vmlinux::{dentry, mnt_namespace, nsproxy};
+use crate::kernel::{self, field_ptr};
+
+/// The current task's parent, or null.
+#[inline(always)]
+fn current_parent() -> *const u8 {
+	let task = unsafe { bpf_get_current_task() } as *const u8;
+	kernel::read_or(task, &kernel::OFF_TASK_REAL_PARENT, core::ptr::null())
+}
 
 pub unsafe fn get_ppid() -> i32 {
-	let task = unsafe { bpf_get_current_task() } as *const crate::vmlinux::task_struct;
-	if task.is_null() {
-		return -1;
-	}
-
-	let parent: *const crate::vmlinux::task_struct = match unsafe { bpf_probe_read_kernel(&(*task).real_parent) } {
-		Ok(p) => p,
-		Err(_) => return -1,
-	};
-
-	match unsafe { bpf_probe_read_kernel(&(*parent).pid) } {
-		Ok(ppid) => ppid,
-		Err(_) => -1,
-	}
+	kernel::read_or(current_parent(), &kernel::OFF_TASK_PID, -1i32)
 }
 
 macro_rules! tp_try_read {
@@ -40,27 +34,9 @@ macro_rules! tp_try_read {
 }
 
 pub unsafe fn get_parent_comm() -> [u8; 16] {
-	let mut comm = [0u8; 16];
-
-	let task = unsafe { bpf_get_current_task() } as *const crate::vmlinux::task_struct;
-	if task.is_null() {
-		return comm;
-	}
-
-	let parent: *const crate::vmlinux::task_struct = match unsafe { bpf_probe_read_kernel(&(*task).real_parent) } {
-		Ok(p) => p,
-		Err(_) => return comm,
-	};
-	if parent.is_null() {
-		return comm;
-	}
-
-	if let Ok(c) = unsafe { bpf_probe_read_kernel::<[u8; 16]>(&(*parent).comm as *const _ as *const [u8; 16]) } {
-		comm = c;
-	}
-
-	comm
+	kernel::read_or(current_parent(), &kernel::OFF_TASK_COMM, [0u8; 16])
 }
+
 #[inline(always)]
 pub unsafe fn ptr_at<T>(ctx: &XdpContext, offset: usize) -> Result<*const T, ()> {
 	let start = ctx.data();
@@ -76,68 +52,44 @@ pub unsafe fn ptr_at<T>(ctx: &XdpContext, offset: usize) -> Result<*const T, ()>
 }
 
 pub unsafe fn get_mnt_ns() -> u32 {
-	let task = unsafe { bpf_get_current_task() } as *const crate::vmlinux::task_struct;
-	if task.is_null() {
-		return 0;
-	}
-
-	let nsproxy: *const nsproxy = match unsafe { bpf_probe_read_kernel(&(*task).nsproxy) } {
-		Ok(p) => p,
-		Err(_) => return 0,
-	};
-	if nsproxy.is_null() {
-		return 0;
-	}
-
-	let mnt_ns: *const mnt_namespace = match unsafe { bpf_probe_read_kernel(&(*nsproxy).mnt_ns) } {
-		Ok(p) => p,
-		Err(_) => return 0,
-	};
-	if mnt_ns.is_null() {
-		return 0;
-	}
-
-	match unsafe { bpf_probe_read_kernel(&(*mnt_ns).ns.inum) } {
-		Ok(inum) => inum,
-		Err(_) => 0,
-	}
+	let task = unsafe { bpf_get_current_task() } as *const u8;
+	let nsproxy: *const u8 = kernel::read_or(task, &kernel::OFF_TASK_NSPROXY, core::ptr::null());
+	let mnt_ns: *const u8 = kernel::read_or(nsproxy, &kernel::OFF_NSPROXY_MNT_NS, core::ptr::null());
+	kernel::read_or(mnt_ns, &kernel::OFF_MNT_NS_INUM, 0u32)
 }
 
-pub fn read_dentry_name(dentry: *const dentry, buf: &mut [u8; FILE_NAME_LEN]) -> Option<u32> {
-	if dentry.is_null() {
+/// A dentry's name, read straight into `buf` (up to the NUL); its length.
+/// No copy on the stack: the link and rename hooks hold two names and an
+/// event, close to the 512-byte BPF stack limit.
+pub fn read_dentry_name(dentry: *const u8, buf: &mut [u8; FILE_NAME_LEN]) -> Option<u32> {
+	let name_ptr: *const u8 = kernel::read_or(dentry, &kernel::OFF_DENTRY_NAME_PTR, core::ptr::null());
+	if name_ptr.is_null() {
 		return None;
 	}
-
-	unsafe {
-		let d = &*dentry;
-
-		let name_ptr = d.__bindgen_anon_1.d_name.name;
-		if name_ptr.is_null() {
-			return None;
-		}
-
-		let len = d.__bindgen_anon_1.d_name.__bindgen_anon_1.__bindgen_anon_1.len as usize;
-		let copy_len = core::cmp::min(len, FILE_NAME_LEN);
-
-		let name = match bpf_probe_read_kernel::<[u8; FILE_NAME_LEN]>(name_ptr as *const _) {
-			Ok(v) => v,
-			Err(_) => return None,
-		};
-
-		buf[..copy_len].copy_from_slice(&name[..copy_len]);
-
-		Some(copy_len as u32)
+	match unsafe { bpf_probe_read_kernel_str_bytes(name_ptr, buf) } {
+		Ok(name) => Some(name.len() as u32),
+		Err(_) => None,
 	}
 }
+
+/// The path of `file` (a kernel `struct file *` the verifier knows as one),
+/// written into `buf`; its length, or 0.
 #[inline(always)]
-pub unsafe fn resolve_file_path(file: *mut crate::vmlinux::file, buf: *mut [u8; FILE_PATH_LEN]) -> u32 {
-	if file.is_null() || buf.is_null() {
+pub unsafe fn resolve_file_path(file: *const u8, buf: *mut [u8; FILE_PATH_LEN]) -> u32 {
+	if buf.is_null() {
 		return 0;
 	}
+	let Some(f_path) = field_ptr(file, &kernel::OFF_FILE_F_PATH) else {
+		return 0;
+	};
 
-	let f_path = unsafe { &(*file).__bindgen_anon_1.f_path } as *const _ as *mut path;
-
-	let ret = unsafe { bpf_d_path(f_path, (*buf).as_mut_ptr() as *mut c_char, FILE_PATH_LEN as u32) };
+	let ret = unsafe {
+		bpf_d_path(
+			f_path as *mut path,
+			(*buf).as_mut_ptr() as *mut c_char,
+			FILE_PATH_LEN as u32,
+		)
+	};
 	let ret_usize = ret as usize;
 
 	if ret <= 0 || ret_usize as usize > FILE_PATH_LEN {

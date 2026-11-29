@@ -32,6 +32,12 @@ pub const META_PTRACE_SUCCESS: u16 = 1;
 pub const MODULE_OP_INIT: u8 = 0;
 pub const MODULE_OP_DELETE: u8 = 1;
 pub const MODULE_OP_REQUEST: u8 = 2;
+/// A module file read for loading (finit_module, insmod): `module_path` set,
+/// `module_name` not yet known.
+pub const MODULE_OP_READ_FILE: u8 = 3;
+/// A module image handed over from memory (init_module): no file, and no
+/// name yet.
+pub const MODULE_OP_LOAD_DATA: u8 = 4;
 
 // =========================
 // Socket Operations
@@ -39,6 +45,10 @@ pub const MODULE_OP_REQUEST: u8 = 2;
 
 pub const SOCKET_OP_BIND: u8 = 0;
 pub const SOCKET_OP_CONNECT: u8 = 1;
+
+/// Address families the socket hooks report.
+pub const AF_INET: u16 = 2;
+pub const AF_INET6: u16 = 10;
 
 // =========================
 // Inode Operations

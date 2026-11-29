@@ -64,6 +64,9 @@ impl Event for ModuleEvent {
 		f[Field::ProcessParentComm.index()] = Some(FieldValue::String(self.header.parent_comm.clone()));
 		f[Field::ModuleName.index()] = Some(FieldValue::String(self.module_name.clone()));
 		f[Field::ModuleOp.index()] = Some(FieldValue::Int(self.op as i64));
+		if !self.module_path.is_empty() {
+			f[Field::ModulePath.index()] = Some(FieldValue::String(self.module_path.clone()));
+		}
 		f
 	}
 }
@@ -194,6 +197,9 @@ impl Event for SocketEvent {
 		f[Field::ProcessTgid.index()] = Some(FieldValue::Int(self.header.tgid as i64));
 		f[Field::ProcessComm.index()] = Some(FieldValue::String(self.header.comm.clone()));
 		f[Field::ProcessParentComm.index()] = Some(FieldValue::String(self.header.parent_comm.clone()));
+		if let Some(ip) = self.ipv4() {
+			f[Field::SocketAddr.index()] = Some(FieldValue::Ip(ip));
+		}
 		f[Field::SocketPort.index()] = Some(FieldValue::Int(self.port as i64));
 		f[Field::SocketFamily.index()] = Some(FieldValue::Int(self.family as i64));
 		f[Field::SocketOp.index()] = Some(FieldValue::Int(self.op as i64));

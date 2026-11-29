@@ -34,7 +34,7 @@ impl Supervisor {
 
 		self.tasks.abort_all();
 
-		while let Some(_) = self.tasks.join_next().await {}
+		while self.tasks.join_next().await.is_some() {}
 
 		Ok(())
 	}

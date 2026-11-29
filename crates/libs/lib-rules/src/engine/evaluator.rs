@@ -10,8 +10,8 @@ pub struct Evaluator;
 impl Evaluator {
 	pub fn eval_condition_compiled(left: Option<&FieldValue>, cond: &CompiledCondition) -> bool {
 		match cond.op {
-			Op::Eq => left.map_or(false, |l| Self::equals_compiled(l, &cond.value)),
-			Op::NotEq => left.map_or(false, |l| !Self::equals_compiled(l, &cond.value)),
+			Op::Eq => left.is_some_and(|l| Self::equals_compiled(l, &cond.value)),
+			Op::NotEq => left.is_some_and(|l| !Self::equals_compiled(l, &cond.value)),
 
 			Op::StartsWith => match (left, &cond.value) {
 				(Some(FieldValue::String(a)), FieldValue::String(b)) => a.starts_with(b.as_ref()),

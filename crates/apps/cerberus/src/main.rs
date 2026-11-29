@@ -5,6 +5,7 @@ mod core;
 mod error;
 mod event;
 mod hook_registry;
+mod kernel_offsets;
 mod log_line;
 mod styles;
 mod supervisor;
@@ -102,8 +103,15 @@ async fn main() -> Result<()> {
 	if ret != 0 {
 		debug!("remove limit on locked memory failed, ret is: {ret}");
 	}
+	let offsets =
+		kernel_offsets::resolve_running_kernel(lib_ebpf_common::KERNEL_FIELDS, lib_ebpf_common::KERNEL_ENUM_VALUES)?;
+	let mut loader = aya::EbpfLoader::new();
+	for (global, offset) in &offsets {
+		debug!("kernel BTF {global} = {offset}");
+		loader.override_global(global, offset, true);
+	}
 
-	let mut ebpf = aya::Ebpf::load(aya::include_bytes_aligned!(concat!(env!("OUT_DIR"), "/cerberus")))?;
+	let mut ebpf = loader.load(aya::include_bytes_aligned!(concat!(env!("OUT_DIR"), "/cerberus")))?;
 	// match aya_log::EbpfLogger::init(&mut ebpf) {
 	// 	Err(e) => {
 	// 		// This can happen if you remove all log statements from your eBPF program.

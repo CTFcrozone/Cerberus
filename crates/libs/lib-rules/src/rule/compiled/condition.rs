@@ -24,7 +24,7 @@ pub fn compile_condition(raw: Condition) -> Result<CompiledCondition> {
 	let op = compile_op(&raw.op)?;
 
 	let value = match op {
-		Op::Regex => {
+		Op::Regex | Op::NotRegex => {
 			let pattern = raw.value.as_str().ok_or_else(|| Error::InvalidRegex {
 				pattern: "<non-string>".into(),
 				reason: "regex value must be a string".into(),

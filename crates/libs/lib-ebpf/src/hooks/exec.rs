@@ -8,12 +8,12 @@ use aya_ebpf::{
 	programs::LsmContext,
 };
 // use aya_log_ebpf::error;
-use lib_ebpf_common::{BprmSecurityCheckEvent, EVT_BPRM_CHECK_SEC, EventHeader, FILE_PATH_LEN};
+use lib_ebpf_common::{BprmSecurityCheckEvent, EventHeader, EVT_BPRM_CHECK_SEC, FILE_PATH_LEN};
 
 use crate::{
-	EVT_MAP, LSM_EXEC_DENY,
+	kernel::{self, field_ptr},
 	utils::{get_mnt_ns, get_parent_comm, get_ppid, resolve_file_path},
-	vmlinux::linux_binprm,
+	EVT_MAP,
 };
 
 #[map(name = "FPATH")]
@@ -30,14 +30,20 @@ pub fn try_bprm_check_security(ctx: LsmContext) -> Result<i32, i32> {
 	let ppid = unsafe { get_ppid() };
 	let cgroup_id = unsafe { bpf_get_current_cgroup_id() };
 	let mnt_ns = unsafe { get_mnt_ns() };
-	let bprm: *const linux_binprm = ctx.arg(0);
+	let bprm: *const u8 = ctx.arg(0);
 
-	if bprm.is_null() {
+	// A plain load, not bpf_probe_read: the verifier must see bprm->file as
+	// a struct file pointer for bpf_d_path to accept its f_path.
+	let Some(file_field) = field_ptr(bprm, &kernel::OFF_BINPRM_FILE) else {
+		return Ok(0);
+	};
+	let file: *const u8 = unsafe { *(file_field as *const *const u8) };
+	if file.is_null() {
 		return Ok(0);
 	}
 
 	let buf = FPATH.get_ptr_mut(0).ok_or(0)?;
-	let ret = unsafe { resolve_file_path((*bprm).file, buf) };
+	let ret = unsafe { resolve_file_path(file, buf) };
 	if ret == 0 {
 		return Ok(0);
 	}
@@ -65,10 +71,6 @@ pub fn try_bprm_check_security(ctx: LsmContext) -> Result<i32, i32> {
 	// 	error!(&ctx, "ringbuf write failed: {}", e);
 	// }
 	let _ = EVT_MAP.output::<BprmSecurityCheckEvent>(&event, 0);
-
-	if unsafe { LSM_EXEC_DENY.get(&event.filepath) }.is_some() {
-		return Err(-1);
-	}
 
 	Ok(0)
 }

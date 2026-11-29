@@ -26,8 +26,8 @@ pub const fn kind_fields(kind: EventKind) -> u64 {
 					| SocketOldState.mask()
 					| SocketNewState.mask()
 			}
-			EventKind::Socket => SocketPort.mask() | SocketFamily.mask() | SocketOp.mask(),
-			EventKind::Module => ModuleName.mask() | ModuleOp.mask(),
+			EventKind::Socket => SocketPort.mask() | SocketFamily.mask() | SocketOp.mask() | SocketAddr.mask(),
+			EventKind::Module => ModuleName.mask() | ModuleOp.mask() | ModulePath.mask(),
 			EventKind::Inode => InodeFilename.mask() | InodeOp.mask(),
 			EventKind::InodeMutate => InodeNewFilename.mask() | InodeOldFilename.mask() | InodeMutationType.mask(),
 			EventKind::PtraceAccessCheck => {
@@ -240,7 +240,7 @@ mod tests {
 		match kind {
 			EventKind::Generic => CerberusEvent::Generic(RingBufEvent {
 				header: hdr(),
-				name: "TEST",
+				name: "TEST".into(),
 				meta: 0,
 				meta_type: 0,
 			}),
@@ -259,12 +259,15 @@ mod tests {
 				addr: 0,
 				port: 0,
 				family: 0,
+				addr6: None,
 				op: 0,
 			}),
 			EventKind::Module => CerberusEvent::Module(ModuleEvent {
 				header: hdr(),
 				module_name: Arc::from("mod"),
 				op: 0,
+				// Set only on file reads; non-empty here so every field shows.
+				module_path: Arc::from("/m.ko"),
 			}),
 			EventKind::BpfProgLoad => CerberusEvent::BpfProgLoad(BpfProgLoadEvent {
 				header: hdr(),
@@ -313,7 +316,7 @@ mod tests {
 				reason: Arc::from("hearbeat-stale"),
 				age_ms: 0,
 				kind: 0,
-				source: "orthrus",
+				source: "orthrus".into(),
 			}),
 		}
 	}

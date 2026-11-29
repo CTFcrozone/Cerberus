@@ -13,6 +13,7 @@ use lib_ebpf_common::FILE_PATH_LEN;
 mod utils;
 
 mod hooks;
+mod kernel;
 mod vmlinux;
 
 #[map]
@@ -23,6 +24,26 @@ static LSM_EXEC_DENY: HashMap<[u8; FILE_PATH_LEN], u8> = HashMap::with_max_entri
 #[map]
 static BLOCKLIST: HashMap<u32, u32> = HashMap::with_max_entries(1024, 0);
 
+macro_rules! sensor_lsm {
+	($name:ident, $hook:literal, $try:ident) => {
+		#[lsm(hook = $hook)]
+		pub fn $name(ctx: LsmContext) -> i32 {
+			let _ = hooks::$try(ctx);
+			0
+		}
+	};
+}
+
+macro_rules! sensor_tracepoint {
+	($name:ident, $try:ident) => {
+		#[tracepoint]
+		pub fn $name(ctx: TracePointContext) -> u32 {
+			let _ = hooks::$try(ctx);
+			0
+		}
+	};
+}
+
 #[xdp]
 pub fn xdp_hook(ctx: XdpContext) -> u32 {
 	match hooks::try_xdp(ctx) {
@@ -31,132 +52,26 @@ pub fn xdp_hook(ctx: XdpContext) -> u32 {
 	}
 }
 
-#[lsm(hook = "bpf_prog_load")]
-pub fn bpf_prog_load(ctx: LsmContext) -> i32 {
-	match hooks::try_bpf_prog_load(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[lsm(hook = "bpf_map")]
-pub fn bpf_map(ctx: LsmContext) -> i32 {
-	match hooks::try_bpf_map(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[lsm(hook = "socket_connect")]
-pub fn socket_connect(ctx: LsmContext) -> i32 {
-	match hooks::try_socket_connect(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[lsm(hook = "inode_rmdir")]
-pub fn inode_rmdir(ctx: LsmContext) -> i32 {
-	match hooks::try_inode_rmdir(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[lsm(hook = "inode_symlink")]
-pub fn inode_symlink(ctx: LsmContext) -> i32 {
-	match hooks::try_inode_symlink(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[lsm(hook = "inode_link")]
-pub fn inode_link(ctx: LsmContext) -> i32 {
-	match hooks::try_inode_link(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[lsm(hook = "inode_rename")]
-pub fn inode_rename(ctx: LsmContext) -> i32 {
-	match hooks::try_inode_rename(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[lsm(hook = "inode_mkdir")]
-pub fn inode_mkdir(ctx: LsmContext) -> i32 {
-	match hooks::try_inode_mkdir(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[lsm(hook = "inode_unlink")]
-pub fn inode_unlink(ctx: LsmContext) -> i32 {
-	match hooks::try_inode_unlink(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[lsm(hook = "socket_bind")]
-pub fn socket_bind(ctx: LsmContext) -> i32 {
-	match hooks::try_socket_bind(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[tracepoint]
-pub fn inet_sock_set_state(ctx: TracePointContext) -> u32 {
-	match hooks::try_inet_sock_set_state(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[tracepoint]
-pub fn sys_enter_ptrace(ctx: TracePointContext) -> u32 {
-	match hooks::try_sys_enter_ptrace(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[lsm(hook = "task_kill")]
-pub fn sys_enter_kill(ctx: LsmContext) -> i32 {
-	match hooks::try_sys_enter_kill(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[lsm(hook = "bprm_check_security")]
-pub fn bprm_check_security(ctx: LsmContext) -> i32 {
-	match hooks::try_bprm_check_security(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
-
-#[lsm(hook = "ptrace_access_check")]
-pub fn ptrace_access_check(ctx: LsmContext) -> i32 {
-	match hooks::try_ptrace_access_check(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret,
-	}
-}
+sensor_lsm!(bpf_prog_load, "bpf_prog_load", try_bpf_prog_load);
+sensor_lsm!(bpf_map, "bpf_map", try_bpf_map);
+sensor_lsm!(socket_connect, "socket_connect", try_socket_connect);
+sensor_lsm!(inode_rmdir, "inode_rmdir", try_inode_rmdir);
+sensor_lsm!(inode_symlink, "inode_symlink", try_inode_symlink);
+sensor_lsm!(inode_link, "inode_link", try_inode_link);
+sensor_lsm!(inode_rename, "inode_rename", try_inode_rename);
+sensor_lsm!(inode_mkdir, "inode_mkdir", try_inode_mkdir);
+sensor_lsm!(inode_unlink, "inode_unlink", try_inode_unlink);
+sensor_lsm!(socket_bind, "socket_bind", try_socket_bind);
+sensor_lsm!(sys_enter_kill, "task_kill", try_sys_enter_kill);
+sensor_lsm!(bprm_check_security, "bprm_check_security", try_bprm_check_security);
+sensor_lsm!(ptrace_access_check, "ptrace_access_check", try_ptrace_access_check);
+sensor_tracepoint!(inet_sock_set_state, try_inet_sock_set_state);
+sensor_tracepoint!(sys_enter_ptrace, try_sys_enter_ptrace);
 
 #[kprobe]
 pub fn do_init_module(ctx: ProbeContext) -> u32 {
-	match hooks::try_do_init_module(ctx) {
-		Ok(ret) => ret,
-		Err(ret) => ret.try_into().unwrap_or(1),
-	}
+	let _ = hooks::try_do_init_module(ctx);
+	0
 }
 
 #[cfg(not(test))]

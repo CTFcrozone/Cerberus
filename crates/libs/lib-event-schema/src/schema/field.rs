@@ -26,6 +26,7 @@ pub enum Field {
 	SocketPort,
 	SocketFamily,
 	SocketOp,
+	SocketAddr,
 
 	NetworkSport,
 	NetworkDport,
@@ -35,6 +36,7 @@ pub enum Field {
 
 	ModuleName,
 	ModuleOp,
+	ModulePath,
 
 	InodeFilename,
 	InodeOldFilename,
@@ -87,6 +89,7 @@ impl FromStr for Field {
 			"socket.port" => Field::SocketPort,
 			"socket.family" => Field::SocketFamily,
 			"socket.op" => Field::SocketOp,
+			"socket.addr" => Field::SocketAddr,
 
 			"network.saddr" => Field::NetworkSaddr,
 			"network.daddr" => Field::NetworkDaddr,
@@ -96,6 +99,7 @@ impl FromStr for Field {
 
 			"module.name" => Field::ModuleName,
 			"module.op" => Field::ModuleOp,
+			"module.path" => Field::ModulePath,
 
 			"inode.filename" => Field::InodeFilename,
 			"inode.old_filename" => Field::InodeOldFilename,
@@ -117,6 +121,7 @@ impl FromStr for Field {
 			"orthrus.tamper.reason" => Field::OrthrusTamperReason,
 			"orthrus.tamper.severity" => Field::OrthrusTamperSeverity,
 			"orthrus.tamper.kind" => Field::OrthrusTamperKind,
+
 			_ => return Err(Error::FieldParseFail { field: s.to_string() }),
 		})
 	}
@@ -161,6 +166,7 @@ impl Field {
 			Field::SocketPort => "socket.port",
 			Field::SocketFamily => "socket.family",
 			Field::SocketOp => "socket.op",
+			Field::SocketAddr => "socket.addr",
 
 			Field::NetworkDaddr => "network.daddr",
 			Field::NetworkSaddr => "network.saddr",
@@ -170,6 +176,7 @@ impl Field {
 
 			Field::ModuleName => "module.name",
 			Field::ModuleOp => "module.op",
+			Field::ModulePath => "module.path",
 
 			Field::InodeFilename => "inode.filename",
 			Field::InodeOldFilename => "inode.old_filename",
@@ -211,6 +218,7 @@ impl Field {
 			Field::SocketOldState | Field::SocketNewState => FieldType::String,
 
 			Field::SocketPort | Field::SocketFamily | Field::SocketOp => FieldType::Int,
+			Field::SocketAddr => FieldType::Ip,
 
 			// Network
 			Field::NetworkSport | Field::NetworkDport => FieldType::Int,
@@ -222,6 +230,7 @@ impl Field {
 			// Module
 			Field::ModuleName => FieldType::String,
 			Field::ModuleOp => FieldType::Int,
+			Field::ModulePath => FieldType::String,
 
 			// Inode
 			Field::InodeFilename | Field::InodeOldFilename | Field::InodeNewFilename => FieldType::String,

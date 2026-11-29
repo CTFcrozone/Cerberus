@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{net::Ipv6Addr, sync::Arc};
 
 use crate::error::{Error, Result};
 
@@ -8,9 +8,9 @@ use lib_common::event::{
 	InodeMutationEvent, ModuleEvent, PtraceAccessCheckEvent, RingBufEvent,
 };
 use lib_ebpf_common::{
-	EVT_BPF_MAP, EVT_BPF_PROG_LOAD, EVT_BPRM_CHECK_SEC, EVT_COMMIT_CREDS, EVT_ENTER_PTRACE, EVT_INET_SOCK_SET_STATE,
-	EVT_INODE, EVT_INODE_MUTATE, EVT_IO_URING, EVT_KILL, EVT_MODULE, EVT_PTRACE_ACCESS_CHECK, EVT_SOCKET, EbpfEvent,
-	FILE_PATH_LEN,
+	AF_INET6, EVT_BPF_MAP, EVT_BPF_PROG_LOAD, EVT_BPRM_CHECK_SEC, EVT_COMMIT_CREDS, EVT_ENTER_PTRACE,
+	EVT_INET_SOCK_SET_STATE, EVT_INODE, EVT_INODE_MUTATE, EVT_IO_URING, EVT_KILL, EVT_MODULE, EVT_PTRACE_ACCESS_CHECK,
+	EVT_SOCKET, EbpfEvent, FILE_PATH_LEN,
 };
 use lib_event::unbound::Tx;
 use tokio::io::unix::AsyncFd;
@@ -93,14 +93,14 @@ pub const fn event_name(event_type: u8) -> &'static str {
 fn parse_cerberus_event(evt: EbpfEvent) -> Result<CerberusEvent> {
 	let cerberus_evt = match evt {
 		EbpfEvent::Generic(ref e) => CerberusEvent::Generic(RingBufEvent {
-			name: event_name(e.header.event_type),
+			name: event_name(e.header.event_type).into(),
 			meta: e.meta,
 			meta_type: e.meta_type,
 			header: build_header(&e.header),
 		}),
 
 		EbpfEvent::PtraceAccessCheck(ref e) => CerberusEvent::PtraceAccessCheck(PtraceAccessCheckEvent {
-			target_comm: arc_from_bytes(&e.header.comm),
+			target_comm: arc_from_bytes(&e.target_comm),
 			target_pid: e.target_pid,
 			target_tgid: e.target_tgid,
 			target_uid: e.target_uid,
@@ -120,6 +120,7 @@ fn parse_cerberus_event(evt: EbpfEvent) -> Result<CerberusEvent> {
 		EbpfEvent::Module(ref e) => CerberusEvent::Module(ModuleEvent {
 			module_name: arc_from_bytes(&e.module_name),
 			op: e.op,
+			module_path: arc_from_bytes(&e.module_path),
 			header: build_header(&e.header),
 		}),
 
@@ -161,20 +162,37 @@ fn parse_cerberus_event(evt: EbpfEvent) -> Result<CerberusEvent> {
 			sport: e.sport,
 			dport: e.dport,
 			protocol: Arc::from(protocol_to_str(e.protocol)),
-			saddr: e.saddr,
-			daddr: e.daddr,
+			saddr: net_ipv4(e.saddr),
+			daddr: net_ipv4(e.daddr),
 			header: build_header(&e.header),
 		}),
-		EbpfEvent::Socket(ref e) => CerberusEvent::Socket(lib_common::event::SocketEvent {
-			addr: e.addr,
-			port: e.port,
-			family: e.family,
-			op: e.op,
-			header: build_header(&e.header),
-		}),
+		EbpfEvent::Socket(ref e) => {
+			let addr6 = (e.family == AF_INET6).then(|| Ipv6Addr::from(e.addr6));
+			// A dual-stack socket reaching an IPv4 host (::ffff:a.b.c.d):
+			// the IPv4 address goes where an IPv4 socket's would.
+			let addr = match addr6 {
+				Some(a) => a.to_ipv4_mapped().map_or(0, u32::from),
+				None => net_ipv4(e.addr),
+			};
+			CerberusEvent::Socket(lib_common::event::SocketEvent {
+				addr,
+				port: u16::from_be(e.port),
+				family: e.family,
+				addr6,
+				op: e.op,
+				header: build_header(&e.header),
+			})
+		}
 	};
 
 	Ok(cerberus_evt)
+}
+
+/// An IPv4 address the kernel handed over in network order (`__be32`,
+/// `__u8[4]`), read by the BPF program as a native u32: back to its octets,
+/// then to the number rules compare against (`10.0.0.5` = 0x0A000005).
+fn net_ipv4(raw: u32) -> u32 {
+	u32::from_be_bytes(raw.to_ne_bytes())
 }
 
 fn build_header(h: &lib_ebpf_common::EventHeader) -> EventHeader {

@@ -97,10 +97,26 @@ pub struct InetSockEvent {
 #[derive(Debug, Clone)]
 pub struct SocketEvent {
 	pub header: EventHeader,
+	/// IPv4 address: an IPv4 socket's, or the IPv4 host an IPv6 socket
+	/// reaches through a v4-mapped address (`::ffff:a.b.c.d`). 0 otherwise.
 	pub addr: u32,
 	pub port: u16,
+	/// 2 (IPv4) or 10 (IPv6).
 	pub family: u16,
+	/// An IPv6 socket's address; `None` for IPv4.
+	pub addr6: Option<std::net::Ipv6Addr>,
 	pub op: u8,
+}
+
+impl SocketEvent {
+	/// The IPv4 address rules see (`socket.addr`): an IPv4 socket's, or a
+	/// v4-mapped one. `None` for a plain IPv6 address.
+	pub fn ipv4(&self) -> Option<u32> {
+		match self.addr6 {
+			None => Some(self.addr),
+			Some(a) => a.to_ipv4_mapped().map(u32::from),
+		}
+	}
 }
 
 #[derive(Debug, Clone)]
@@ -125,6 +141,8 @@ pub struct ModuleEvent {
 	pub header: EventHeader,
 	pub module_name: Arc<str>,
 	pub op: u8,
+	/// The module file being loaded (op 3); empty when not known.
+	pub module_path: Arc<str>,
 }
 
 #[derive(Debug, Clone)]
