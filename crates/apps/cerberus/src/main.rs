@@ -233,6 +233,19 @@ async fn main() -> Result<()> {
 		RunMode::Agent => {
 			start_agent(app_rx, supervisor.token(), args.time).await?;
 		}
+
+		RunMode::Gui => {
+			// The base window shows no agent events yet: drain them so the
+			// channel doesn't grow while the GUI runs.
+			let mut app_rx = app_rx;
+			tokio::spawn(async move { while app_rx.recv().await.is_ok() {} });
+
+			// GPUI takes over this (the main) thread until its window closes; the
+			// workers keep running on the runtime's other threads. run_gui cancels
+			// the token when it returns, so the shutdown below goes ahead.
+			let shutdown = supervisor.token();
+			tokio::task::block_in_place(|| ui::run_gui(shutdown));
+		}
 	}
 
 	supervisor.token().cancelled().await;

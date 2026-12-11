@@ -52,6 +52,7 @@ time = { version = "0.3.55", features = ["macros", "local-offset"] }
 neli = { version = "0.7.4", features = ["async"] }
 gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
+palette = "0.7.7"
 [build-dependencies]
 derive_more = { workspace = true }
 cargo_metadata = { workspace = true }

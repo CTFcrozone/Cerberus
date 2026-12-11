@@ -36,4 +36,6 @@ pub struct Cli {
 pub enum RunMode {
 	Tui,
 	Agent,
+	/// Desktop window (GPUI), Wayland or X11.
+	Gui,
 }
