@@ -7,24 +7,24 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-lib-common = { path = "../../libs/lib-common"}
+lib-common = { path = "../../libs/lib-common" }
 lib-rules = { path = "../../libs/lib-rules" }
-lib-event = { path="../../libs/lib-event" }
-lib-orthrus = { path="../../libs/lib-orthrus" }
+lib-event = { path = "../../libs/lib-event" }
+lib-orthrus = { path = "../../libs/lib-orthrus" }
 
-lib-ebpf-common = { path="../../libs/lib-ebpf-common" }
+lib-ebpf-common = { path = "../../libs/lib-ebpf-common" }
 
-lib-container = { path="../../libs/lib-container" }
+lib-container = { path = "../../libs/lib-container" }
 
-derive_more = { workspace=true }
+derive_more = { workspace = true }
 aya = { workspace = true }
 aya-log = { workspace = true }
 libc = { workspace = true }
-clap = {workspace = true}
+clap = { workspace = true }
 zerocopy = { workspace = true }
-humantime = {workspace=true}
-serde = { workspace=true }
-serde_json = { workspace=true }
+humantime = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 
 zerocopy-derive = { workspace = true }
 tracing = { workspace = true }
@@ -33,13 +33,13 @@ ratatui = { version = "0.29.0", features = ["scrolling-regions"] }
 crossterm = { version = "0.28", features = ["event-stream"] }
 tracing-subscriber = { workspace = true }
 tokio = { workspace = true, features = [
-    "macros",
-    "rt",
-    "sync",
-    "time",
-    "rt-multi-thread",
-    "net",
-    "signal",
+	"macros",
+	"rt",
+	"sync",
+	"time",
+	"rt-multi-thread",
+	"net",
+	"signal",
 ] }
 notify = "8.2.0"
 notify-debouncer-full = "0.6.0"
@@ -48,11 +48,13 @@ governor = "0.10.4"
 tracing-appender = "0.2"
 indexmap = "2.14.0"
 dirs = "6.0.0"
-time = {version="0.3.55", features=["macros", "local-offset"]}
-neli = {version="0.7.4", features=["async"]}
+time = { version = "0.3.55", features = ["macros", "local-offset"] }
+neli = { version = "0.7.4", features = ["async"] }
+gpui = "0.3.0"
+gpui_platform = { version = "0.3.0", features = ["font-kit", "wayland", "x11"] }
 [build-dependencies]
-derive_more = { workspace=true}
-cargo_metadata={workspace=true}
+derive_more = { workspace = true }
+cargo_metadata = { workspace = true }
 
 aya-build = { workspace = true }
 # TODO(https://github.com/rust-lang/cargo/issues/12375): this should be an artifact dependency, but

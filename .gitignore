@@ -11,3 +11,4 @@ logs/
 **/*.rs.bk
 .idea/
 practices.md
+Cargo.lock

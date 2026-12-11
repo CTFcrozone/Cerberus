@@ -9,6 +9,7 @@ mod kernel_offsets;
 mod log_line;
 mod styles;
 mod supervisor;
+mod ui;
 mod views;
 mod workers;
 // endregion: --- Modules
