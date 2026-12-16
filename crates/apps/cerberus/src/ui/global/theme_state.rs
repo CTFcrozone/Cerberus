@@ -5,8 +5,8 @@ const REM_SIZE_STEP: f32 = 2.;
 const MIN_REM_SIZE: f32 = 8.;
 
 /// The look shared by every window: the rem size (zoom) and the accent.
-/// `RootView` applies the rem size to its window on each render, so a change
-/// shows after `refresh_windows`.
+/// Views read both on each render, so a change shows after `refresh_windows`
+/// (which `ThemeState::apply` does).
 pub struct ThemeState {
 	default_rem_size: f32,
 	rem_size: f32,
@@ -51,11 +51,23 @@ impl ThemeState {
 	pub fn zoom_reset(&mut self) {
 		self.rem_size = self.default_rem_size;
 	}
+
+	/// Zoom as a percentage of the starting size, for display.
+	pub fn zoom_percent(&self) -> u32 {
+		(self.rem_size / self.default_rem_size * 100.).round() as u32
+	}
 }
 
-/// Apply zoom to all windows
+/// Accent
 impl ThemeState {
-	pub fn apply_zoom(app: &mut App, update: impl FnOnce(&mut Self)) {
+	pub fn set_accent(&mut self, accent: Accent) {
+		self.accent = accent;
+	}
+}
+
+/// Apply a change to all windows
+impl ThemeState {
+	pub fn apply(app: &mut App, update: impl FnOnce(&mut Self)) {
 		update(app.global_mut::<Self>());
 		app.refresh_windows();
 	}
@@ -99,6 +111,22 @@ mod tests {
 		// -- Check
 		assert_eq!(theme.rem_size(), MIN_REM_SIZE);
 		assert_eq!(theme.accent(), Accent::Green);
+
+		Ok(())
+	}
+
+	#[test]
+	fn test_theme_state_set_accent_and_percent() -> Result<()> {
+		// -- Setup & Fixtures
+		let mut theme = ThemeState::new(16., Accent::Blue);
+
+		// -- Exec
+		theme.set_accent(Accent::Green);
+		theme.zoom_in();
+
+		// -- Check
+		assert_eq!(theme.accent(), Accent::Green);
+		assert_eq!(theme.zoom_percent(), 113);
 
 		Ok(())
 	}

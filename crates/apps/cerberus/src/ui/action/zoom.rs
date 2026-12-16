@@ -25,7 +25,7 @@ pub fn bind_shortcuts(app: &mut App) {
 // region:    --- Support
 
 fn zoom_handler<A>(update: fn(&mut ThemeState)) -> impl Fn(&A, &mut App) + 'static {
-	move |_, app| ThemeState::apply_zoom(app, update)
+	move |_, app| ThemeState::apply(app, update)
 }
 
 // endregion: --- Support

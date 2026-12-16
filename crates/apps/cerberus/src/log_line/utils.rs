@@ -147,7 +147,7 @@ pub fn prog_type_to_string(ptype: u32) -> &'static str {
 }
 
 pub fn ip_to_string(ip: u32) -> String {
-	std::net::Ipv4Addr::from(ip.to_be()).to_string()
+	std::net::Ipv4Addr::from(ip).to_string()
 }
 pub fn family_to_string<T: Into<i32>>(family: T) -> &'static str {
 	let family = family.into();

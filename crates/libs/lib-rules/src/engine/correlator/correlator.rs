@@ -2,7 +2,6 @@ use std::{
 	collections::VecDeque,
 	sync::Arc,
 	time::{Duration, Instant},
-	usize,
 };
 
 use lib_common::event::EventMeta;

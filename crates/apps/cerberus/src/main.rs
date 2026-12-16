@@ -106,13 +106,16 @@ async fn main() -> Result<()> {
 	}
 	let offsets =
 		kernel_offsets::resolve_running_kernel(lib_ebpf_common::KERNEL_FIELDS, lib_ebpf_common::KERNEL_ENUM_VALUES)?;
-	let mut loader = aya::EbpfLoader::new();
-	for (global, offset) in &offsets {
-		debug!("kernel BTF {global} = {offset}");
-		loader.override_global(global, offset, true);
-	}
-
-	let mut ebpf = loader.load(aya::include_bytes_aligned!(concat!(env!("OUT_DIR"), "/cerberus")))?;
+	// The loader parses the kernel's BTF (tens of MB) and keeps it as long as it
+	// lives: scope it so that goes away as soon as the object is loaded.
+	let mut ebpf = {
+		let mut loader = aya::EbpfLoader::new();
+		for (global, offset) in &offsets {
+			debug!("kernel BTF {global} = {offset}");
+			loader.override_global(global, offset, true);
+		}
+		loader.load(aya::include_bytes_aligned!(concat!(env!("OUT_DIR"), "/cerberus")))?
+	};
 	// match aya_log::EbpfLogger::init(&mut ebpf) {
 	// 	Err(e) => {
 	// 		// This can happen if you remove all log statements from your eBPF program.
@@ -150,6 +153,7 @@ async fn main() -> Result<()> {
 	let mut registry = HookRegistry::default();
 
 	let ringbuf_fd = load_hooks(&mut ebpf, &mut registry, &args.iface)?;
+	release_startup_memory();
 	let prog_count: Arc<AtomicUsize> = Arc::new(AtomicUsize::new(0));
 	registry.set_prog_count(prog_count.clone());
 
@@ -235,16 +239,18 @@ async fn main() -> Result<()> {
 		}
 
 		RunMode::Gui => {
-			// The base window shows no agent events yet: drain them so the
-			// channel doesn't grow while the GUI runs.
-			let mut app_rx = app_rx;
-			tokio::spawn(async move { while app_rx.recv().await.is_ok() {} });
-
 			// GPUI takes over this (the main) thread until its window closes; the
-			// workers keep running on the runtime's other threads. run_gui cancels
-			// the token when it returns, so the shutdown below goes ahead.
-			let shutdown = supervisor.token();
-			tokio::task::block_in_place(|| ui::run_gui(shutdown));
+			// workers keep running on the runtime's other threads. The GUI reads
+			// app_rx like the TUI does. run_gui cancels the token when it returns,
+			// so the shutdown below goes ahead.
+			let input = ui::GuiInput {
+				hooks,
+				rules,
+				app_rx,
+				hook_tx,
+				shutdown: supervisor.token(),
+			};
+			tokio::task::block_in_place(|| ui::run_gui(input));
 		}
 	}
 
@@ -280,4 +286,15 @@ pub fn load_hooks(ebpf: &mut Ebpf, registry: &mut HookRegistry, iface: &str) -> 
 	)?;
 	let fd = AsyncFd::new(ring_buf)?;
 	Ok(fd)
+}
+
+/// Startup parses the kernel BTF twice (aya's loader, load_hooks) and frees
+/// it, but glibc keeps freed heap pages. Hand them back to the kernel
+/// (measured: ~27 MB).
+fn release_startup_memory() {
+	// SAFETY: malloc_trim only releases free heap pages; it touches no live
+	// allocation.
+	unsafe {
+		libc::malloc_trim(0);
+	}
 }

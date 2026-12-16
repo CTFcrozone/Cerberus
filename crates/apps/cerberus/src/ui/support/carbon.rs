@@ -24,6 +24,11 @@ pub fn layer_02() -> Hsla {
 	oklch(0.345, 0., 0.)
 }
 
+/// `$layer-hover-01` (#333333): a row or ghost button under the pointer.
+pub fn layer_hover() -> Hsla {
+	oklch(0.321, 0., 0.)
+}
+
 /// `$border-subtle`, gray 80 (#393939).
 pub fn border_subtle() -> Hsla {
 	oklch(0.345, 0., 0.)
@@ -49,7 +54,26 @@ pub fn text_placeholder() -> Hsla {
 	oklch(0.643, 0., 0.)
 }
 
+/// `$text-on-color`, white (#ffffff): text on accent or status fills.
+pub fn text_on_color() -> Hsla {
+	oklch(1.0, 0., 0.)
+}
+
 // endregion: --- Layers and Text
+
+// region:    --- Buttons
+
+/// `$button-secondary`, gray 60 (#6f6f6f).
+pub fn button_secondary() -> Hsla {
+	oklch(0.542, 0., 0.)
+}
+
+/// `$button-secondary-hover` (#606060).
+pub fn button_secondary_hover() -> Hsla {
+	oklch(0.489, 0., 0.)
+}
+
+// endregion: --- Buttons
 
 // region:    --- Support (status)
 
@@ -68,7 +92,31 @@ pub fn support_success() -> Hsla {
 	oklch(0.712, 0.168, 149.3)
 }
 
+/// `$support-info`, blue 50 (#4589ff).
+pub fn support_info() -> Hsla {
+	oklch(0.647, 0.189, 260.6)
+}
+
 // endregion: --- Support (status)
+
+// region:    --- Extra hues (severity scale)
+
+/// Orange 40 (#ff832b).
+pub fn orange_40() -> Hsla {
+	oklch(0.738, 0.177, 50.6)
+}
+
+/// Teal 40 (#08bdba).
+pub fn teal_40() -> Hsla {
+	oklch(0.722, 0.123, 192.7)
+}
+
+/// Blue 40 (#78a9ff).
+pub fn blue_40() -> Hsla {
+	oklch(0.736, 0.136, 261.1)
+}
+
+// endregion: --- Extra hues (severity scale)
 
 // region:    --- Accent
 
@@ -78,6 +126,26 @@ pub enum Accent {
 	#[default]
 	Blue,
 	Green,
+}
+
+/// Names
+impl Accent {
+	pub const ALL: [Accent; 2] = [Accent::Blue, Accent::Green];
+
+	pub fn label(self) -> &'static str {
+		match self {
+			Self::Blue => "Blue",
+			Self::Green => "Green",
+		}
+	}
+
+	/// The Carbon token behind `interactive()`, for the settings screen.
+	pub fn token(self) -> &'static str {
+		match self {
+			Self::Blue => "blue 60 · #0f62fe",
+			Self::Green => "green 60 · #198038",
+		}
+	}
 }
 
 /// Accent steps
